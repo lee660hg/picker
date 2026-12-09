@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리 반 행운의 번호 뽑기</title>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #f0f4ff 0%, #e6eeff 50%, #f5f0ff 100%);
+      --card-bg: #ffffff;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --accent: #f59e0b;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 20px 40px -15px rgba(79, 70, 229, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    canvas#confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 960px;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 24px;
+      z-index: 1;
+    }
+
+    @media (max-width: 820px) {
+      .app-container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    /* Left Main Stage */
+    .stage-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      min-height: 460px;
+    }
+
+    .header-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      background: #eef2ff;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    .sound-btn {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .sound-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .title {
+      font-size: 1.75rem;
+      font-weight: 800;
+      margin-top: 12px;
+      color: #0f172a;
+    }
+
+    .slot-wrapper {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      margin: 24px 0;
+      border-radius: 36px;
+      background: linear-gradient(145deg, #ffffff, #f1f5f9);
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.05), 0 12px 28px rgba(79, 70, 229, 0.12);
+      border: 4px solid #e0e7ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.3s;
+    }
+
+    .slot-wrapper.winner {
+      transform: scale(1.06);
+      border-color: var(--accent);
+      background: linear-gradient(145deg, #fffbeb, #fef3c7);
+      box-shadow: 0 16px 36px rgba(245, 158, 11, 0.25);
+    }
+
+    .slot-number {
+      font-size: 6.5rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .slot-wrapper.winner .slot-number {
+      color: #d97706;
+    }
+
+    .slot-label {
+      margin-top: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .slot-wrapper.winner .slot-label {
+      color: #b45309;
+    }
+
+    .draw-btn {
+      width: 100%;
+      max-width: 320px;
+      padding: 18px 28px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #ffffff;
+      background: var(--primary);
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      box-shadow: 0 10px 20px -5px rgba(79, 70, 229, 0.4);
+      transition: all 0.2s;
+    }
+
+    .draw-btn:hover:not(:disabled) {
+      background: var(--primary-hover);
+      transform: translateY(-2px);
+    }
+
+    .draw-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .draw-btn:disabled {
+      background: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .shortcut-hint {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Right Settings & History */
+    .side-card {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .control-group {
+      background: #f8fafc;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .number-input {
+      width: 84px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 1rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text-main);
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #cbd5e1;
+      transition: 0.3s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(22px);
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      background: #eef2ff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+
+    .status-bar strong {
+      color: var(--primary);
+    }
+
+    .history-box {
+      flex: 1;
+      min-height: 150px;
+      max-height: 210px;
+      overflow-y: auto;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 8px;
+    }
+
+    .history-empty {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      padding: 36px 0;
+    }
+
+    .history-chip {
+      background: #ffffff;
+      border: 1px solid #c7d2fe;
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 6px 12px;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+      animation: popIn 0.25s ease-out;
+    }
+
+    .history-chip.latest {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #b45309;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .reset-btn {
+      background: transparent;
+      border: 1px solid #cbd5e1;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .reset-btn:hover {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #dc2626;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <main class="app-container">
+    <!-- Left: Main Picker -->
+    <section class="card stage-card">
+      <div class="header-row">
+        <span class="badge">RANDOM PICKER</span>
+        <button id="sound-toggle" class="sound-btn" type="button">🔊 소리 켜짐</button>
+      </div>
+
+      <div>
+        <h1 class="title">우리 반 행운의 번호 뽑기</h1>
+      </div>
+
+      <div id="slot-box" class="slot-wrapper">
+        <div id="slot-number" class="slot-number">?</div>
+        <div id="slot-label" class="slot-label">버튼을 눌러 추첨 시작</div>
+      </div>
+
+      <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+        <button id="draw-btn" class="draw-btn" type="button">🎲 번호 뽑기!</button>
+        <p class="shortcut-hint">단축키: Space 또는 Enter</p>
+      </div>
+    </section>
+
+    <!-- Right: Settings & History -->
+    <aside class="card side-card">
+      <div>
+        <h2 class="section-title">학급 설정</h2>
+        <div class="control-group">
+          <div class="control-row">
+            <label for="total-students">전체 학생 수 (명)</label>
+            <input id="total-students" class="number-input" type="number" min="2" max="200" value="30" />
+          </div>
+          <div class="control-row">
+            <span>이미 뽑힌 번호 제외</span>
+            <label class="switch">
+              <input id="exclude-mode" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <span>남은 인원: <strong id="remaining-count">30</strong>명</span>
+        <span>뽑힌 인원: <strong id="picked-count">0</strong>명</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; flex: 1;">
+        <div class="section-title">
+          <span>뽑힌 번호 기록</span>
+          <button id="reset-btn" class="reset-btn" type="button">초기화</button>
+        </div>
+        <div id="history-box" class="history-box">
+          <div class="history-empty">아직 뽑힌 번호가 없습니다.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const totalInput = document.getElementById("total-students");
+    const excludeCheckbox = document.getElementById("exclude-mode");
+    const drawBtn = document.getElementById("draw-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const soundToggle = document.getElementById("sound-toggle");
+    const slotBox = document.getElementById("slot-box");
+    const slotNumber = document.getElementById("slot-number");
+    const slotLabel = document.getElementById("slot-label");
+    const historyBox = document.getElementById("history-box");
+    const remainingCountEl = document.getElementById("remaining-count");
+    const pickedCountEl = document.getElementById("picked-count");
+
+    let pickedHistory = [];
+    let isRolling = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTickSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.04);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.04);
+    }
+
+    function playWinSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const startTime = audioCtx.currentTime + idx * 0.08;
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.14, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + 0.35);
+      });
+    }
+
+    function getTotalStudents() {
+      let val = parseInt(totalInput.value, 10);
+      if (isNaN(val) || val < 2) val = 2;
+      if (val > 200) val = 200;
+      totalInput.value = val;
+      return val;
+    }
+
+    function getAvailableNumbers() {
+      const total = getTotalStudents();
+      const all = Array.from({ length: total }, (_, i) => i + 1);
+      if (!excludeCheckbox.checked) return all;
+      return all.filter((n) => !pickedHistory.includes(n));
+    }
+
+    function updateUI() {
+      const total = getTotalStudents();
+      const available = getAvailableNumbers();
+      remainingCountEl.textContent = excludeCheckbox.checked ? available.length : total;
+      pickedCountEl.textContent = pickedHistory.length;
+
+      if (pickedHistory.length === 0) {
+        historyBox.innerHTML = '<div class="history-empty">아직 뽑힌 번호가 없습니다.</div>';
+      } else {
+        historyBox.innerHTML = pickedHistory
+          .map((num, idx) => {
+            const isLatest = idx === pickedHistory.length - 1;
+            return `<span class="history-chip ${isLatest ? "latest" : ""}">${num}번</span>`;
+          })
+          .join("");
+        historyBox.scrollTop = historyBox.scrollHeight;
+      }
+
+      if (excludeCheckbox.checked && available.length === 0) {
+        drawBtn.disabled = true;
+        drawBtn.textContent = "모든 번호 추첨 완료!";
+      } else if (!isRolling) {
+        drawBtn.disabled = false;
+        drawBtn.textContent = "🎲 번호 뽑기!";
+      }
+    }
+
+    function startDraw() {
+      if (isRolling) return;
+      const available = getAvailableNumbers();
+      if (available.length === 0) return;
+
+      isRolling = true;
+      drawBtn.disabled = true;
+      slotBox.classList.remove("winner");
+      slotLabel.textContent = "두근두근 추첨 중...";
+
+      const total = getTotalStudents();
+      const winner = available[Math.floor(Math.random() * available.length)];
+
+      let step = 0;
+      const totalSteps = 22;
+
+      function rollStep() {
+        step++;
+        if (step < totalSteps) {
+          const previewPool = available.length > 1 ? available : Array.from({ length: total }, (_, i) => i + 1);
+          const randomPreview = previewPool[Math.floor(Math.random() * previewPool.length)];
+          slotNumber.textContent = randomPreview;
+          playTickSound();
+          const delay = 35 + Math.pow(step / totalSteps, 2.2) * 190;
+          setTimeout(rollStep, delay);
+        } else {
+          slotNumber.textContent = winner;
+          slotLabel.textContent = `축하합니다! ${winner}번 학생 당첨!`;
+          slotBox.classList.add("winner");
+          pickedHistory.push(winner);
+          isRolling = false;
+          playWinSound();
+          launchConfetti();
+          updateUI();
+        }
+      }
+
+      rollStep();
+    }
+
+    function resetAll() {
+      if (isRolling) return;
+      pickedHistory = [];
+      slotBox.classList.remove("winner");
+      slotNumber.textContent = "?";
+      slotLabel.textContent = "버튼을 눌러 추첨 시작";
+      updateUI();
+    }
+
+    // Event Listeners
+    drawBtn.addEventListener("click", startDraw);
+    resetBtn.addEventListener("click", resetAll);
+
+    totalInput.addEventListener("change", () => {
+      const total = getTotalStudents();
+      pickedHistory = pickedHistory.filter((n) => n <= total);
+      updateUI();
+    });
+
+    excludeCheckbox.addEventListener("change", updateUI);
+
+    soundToggle.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundToggle.textContent = soundEnabled ? "🔊 소리 켜짐" : "🔇 음소거";
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement === totalInput) return;
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        startDraw();
+      }
+    });
+
+    // Confetti Effect
+    const canvas = document.getElementById("confetti-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    let animId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function launchConfetti() {
+      const colors = ["#4f46e5", "#f59e0b", "#10b981", "#ec4899", "#3b82f6", "#8b5cf6"];
+      particles = [];
+      for (let i = 0; i < 95; i++) {
+        particles.push({
+          x: canvas.width / 2,
+          y: canvas.height / 2 - 40,
+          vx: (Math.random() - 0.5) * 18,
+          vy: (Math.random() - 0.7) * 18 - 4,
+          size: Math.random() * 8 + 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          alpha: 1
+        });
+      }
+      if (!animId) animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.45;
+        p.vx *= 0.98;
+        p.rotation += p.vRot;
+        p.alpha -= 0.012;
+
+        if (p.alpha > 0) {
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rotation * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        }
+      });
+
+      particles = particles.filter((p) => p.alpha > 0);
+      if (particles.length > 0) {
+        animId = requestAnimationFrame(animateConfetti);
+      } else {
+        animId = null;
+      }
+    }
+
+    updateUI();
+  </script>
+</body>
+</html>
